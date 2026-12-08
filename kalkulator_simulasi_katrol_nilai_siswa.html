@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GradeScale Pro — Kalkulator & Simulasi Katrol Nilai Siswa</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js untuk visualisasi perbandingan distribusi nilai -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#172033',
+                            950: '#0b1120'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom scrollbar & print optimization */
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Hilangkan panah spin pada input number agar bersih */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        /* Print styles untuk cetak laporan bersih */
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .glass-card {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+                background: #ffffff !important;
+            }
+            .print-full-width {
+                grid-column: span 12 / span 12 !important;
+                width: 100% !important;
+            }
+            table {
+                font-size: 11px !important;
+            }
+            th, td {
+                padding: 6px 8px !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container (Pengganti alert()) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal Konfirmasi Kustom (Pengganti confirm()) -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 no-print">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 transform transition-all">
+            <div class="flex items-start gap-3.5">
+                <div class="p-2.5 rounded-xl bg-amber-50 text-amber-600 shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 id="confirmTitle" class="text-base font-semibold text-slate-900">Konfirmasi Tindakan</h3>
+                    <p id="confirmMessage" class="text-sm text-slate-600 mt-1 leading-relaxed">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2.5 mt-6">
+                <button id="confirmCancelBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+                    Batal
+                </button>
+                <button id="confirmOkBtn" type="button" class="px-4 py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Import Massal (Paste Excel/CSV) -->
+    <div id="importModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 no-print">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-xl w-full p-6">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+                        <i data-lucide="clipboard-paste" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-semibold text-slate-900">Import Massal dari Excel / Sheets</h3>
+                        <p class="text-xs text-slate-500">Salin kolom dari Excel/Spreadsheet lalu tempel di bawah ini</p>
+                    </div>
+                </div>
+                <button id="closeImportModalBtn" type="button" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="mt-4 space-y-3">
+                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs text-slate-600 space-y-1">
+                    <p class="font-medium text-slate-800">Format yang didukung:</p>
+                    <ul class="list-disc list-inside space-y-0.5 text-slate-500">
+                        <li><code class="text-slate-700 font-mono">Nama Siswa [Tab atau Koma] Nilai</code> (contoh: <span class="font-mono">Budi Santoso, 64</span>)</li>
+                        <li>Atau daftar angka saja satu per baris (otomatis diberi nama Siswa 1, dst.)</li>
+                        <li>Mendukung tanda koma desimal Indonesia (misal <span class="font-mono">67,5</span> otomatis dibaca <span class="font-mono">67.5</span>)</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <textarea id="bulkPasteInput" rows="7" placeholder="Tempel data di sini...&#10;Contoh:&#10;Ahmad Fauzi	58&#10;Siti Aminah	72&#10;Rizky Pratama	49" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-mono text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none"></textarea>
+                </div>
+
+                <div class="flex items-center justify-between pt-1">
+                    <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                        <input type="checkbox" id="replaceExistingCheck" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                        <span>Ganti semua data yang ada saat ini</span>
+                    </label>
+                    <span id="parsedPreviewCount" class="text-xs font-medium text-indigo-600">0 baris terdeteksi</span>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 mt-5 pt-4 border-t border-slate-100">
+                <button id="cancelImportBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+                    Batal
+                </button>
+                <button id="confirmImportBtn" type="button" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition-colors flex items-center gap-1.5">
+                    <i data-lucide="check" class="w-4 h-4"></i>
+                    <span>Import Data</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header / Navbar -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-xs">
+                    <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">GradeScale<span class="text-indigo-600">Pro</span></h1>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200/70">Simulasi Katrol Nilai</span>
+                    </div>
+                    <p class="text-xs text-slate-500 hidden sm:block">Kalibrasi & penyesuaian nilai akademik berbasis formula terukur</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="loadSampleBtn" type="button" class="px-3 py-2 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-colors flex items-center gap-1.5" title="Muat ulang contoh data siswa">
+                    <i data-lucide="database" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span class="hidden md:inline">Contoh Data</span>
+                </button>
+                <button id="clearAllBtn" type="button" class="px-3 py-2 text-xs font-medium text-rose-600 bg-rose-50/70 hover:bg-rose-100/80 border border-rose-200/60 rounded-xl transition-colors flex items-center gap-1.5" title="Kosongkan seluruh daftar siswa">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span class="hidden md:inline">Kosongkan</span>
+                </button>
+                <div class="h-5 w-px bg-slate-200 mx-0.5 hidden sm:block"></div>
+                <button id="printReportBtn" type="button" class="px-3.5 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-xl shadow-xs transition-colors flex items-center gap-1.5">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                    <span>Cetak Laporan</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Kop Laporan Khusus Saat Dicetak (Print Only) -->
+    <div class="hidden print-only max-w-7xl mx-auto w-full px-6 pt-6 pb-2 border-b-2 border-slate-800 mb-4">
+        <div class="flex justify-between items-end">
+            <div>
+                <h1 class="text-xl font-bold uppercase tracking-wide">Laporan Hasil Penyesuaian (Katrol) Nilai Siswa</h1>
+                <p id="printMetaSubject" class="text-sm text-slate-700 mt-1">Mata Pelajaran: - | Kelas: -</p>
+            </div>
+            <div class="text-right text-xs text-slate-600">
+                <p id="printMetaMethod">Metode: Linear Scaling</p>
+                <p id="printMetaDate">Dicetak pada: -</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- KOLOM KIRI: Konfigurasi Formula & Input Data (4 Kolom di Desktop) -->
+            <aside class="lg:col-span-4 space-y-5 no-print">
+
+                <!-- Panel 1: Identitas Laporan -->
+                <section class="glass-card rounded-2xl p-5">
+                    <div class="flex items-center gap-2 mb-3.5">
+                        <i data-lucide="file-text" class="w-4 h-4 text-indigo-600"></i>
+                        <h2 class="text-sm font-semibold text-slate-900">Identitas Mata Pelajaran</h2>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3">
+                        <div>
+                            <label for="subjectInput" class="block text-xs font-medium text-slate-600 mb-1">Mata Pelajaran</label>
+                            <input type="text" id="subjectInput" placeholder="Misal: Matematika Wajib" class="w-full rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none transition-all">
+                        </div>
+                        <div>
+                            <label for="classInput" class="block text-xs font-medium text-slate-600 mb-1">Kelas / Semester</label>
+                            <input type="text" id="classInput" placeholder="Misal: XI IPA 2" class="w-full rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none transition-all">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Panel 2: Parameter & Rumus Katrol -->
+                <section class="glass-card rounded-2xl p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="calculator" class="w-4 h-4 text-indigo-600"></i>
+                            <h2 class="text-sm font-semibold text-slate-900">Parameter & Rumus Katrol</h2>
+                        </div>
+                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">Live Preview</span>
+                    </div>
+
+                    <!-- Pilih Metode Katrol -->
+                    <div>
+                        <label for="methodSelect" class="block text-xs font-medium text-slate-600 mb-1.5">Metode Penyesuaian Nilai</label>
+                        <select id="methodSelect" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none cursor-pointer">
+                            <option value="linear">1. Linear Scaling (Proporsional Rentang)</option>
+                            <option value="offset">2. Tambah Poin Tetap + Batas Atas (Offset)</option>
+                            <option value="percentage">3. Persentase Peningkatan + Cap (%)</option>
+                            <option value="sqrt">4. Kurva Akar Kuadrat (Square Root Curve)</option>
+                        </select>
+                    </div>
+
+                    <!-- Penjelasan Formula Dinamis -->
+                    <div id="formulaDescriptionBox" class="rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-xs text-slate-600 leading-relaxed">
+                        <p id="formulaDescText" class="text-slate-700 font-medium">Menarik nilai terendah ke Target Min dan nilai tertinggi ke Target Max secara proporsional.</p>
+                        <code id="formulaCodeText" class="block mt-1.5 font-mono text-[11px] text-indigo-700 bg-indigo-50/70 px-2 py-1 rounded-md overflow-x-auto">TargetMin + ((Nilai - MinAsli) / (MaxAsli - MinAsli)) × (TargetMax - TargetMin)</code>
+                    </div>
+
+                    <!-- Parameter Dinamis Berdasarkan Metode -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <!-- KKM / Standar Ketuntasan (Selalu tampil) -->
+                        <div>
+                            <label for="kkmInput" class="block text-xs font-medium text-slate-600 mb-1">Standar KKM</label>
+                            <input type="number" id="kkmInput" value="75" min="0" max="100" step="1" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-mono font-semibold text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none">
+                        </div>
+
+                        <!-- Target Max / Batas Atas (Selalu relevan) -->
+                        <div id="targetMaxGroup">
+                            <label for="targetMaxInput" class="block text-xs font-medium text-slate-600 mb-1">Batas Atas (Max)</label>
+                            <input type="number" id="targetMaxInput" value="96" min="1" max="100" step="1" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-mono font-semibold text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none">
+                        </div>
+
+                        <!-- Target Min (Khusus Linear Scaling) -->
+                        <div id="targetMinGroup" class="col-span-2">
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="targetMinInput" class="block text-xs font-medium text-slate-600">Target Nilai Terendah (Target Min)</label>
+                                <button type="button" id="syncKkmBtn" class="text-[11px] text-indigo-600 hover:text-indigo-700 font-medium">Samakan dgn KKM</button>
+                            </div>
+                            <input type="number" id="targetMinInput" value="75" min="0" max="100" step="1" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-mono font-semibold text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none">
+                        </div>
+
+                        <!-- Bonus Poin (Khusus Offset) -->
+                        <div id="offsetPointsGroup" class="col-span-2 hidden">
+                            <label for="offsetPointsInput" class="block text-xs font-medium text-slate-600 mb-1">Tambahan Poin Tetap (+Poin)</label>
+                            <input type="number" id="offsetPointsInput" value="15" min="0" max="100" step="0.5" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-mono font-semibold text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none">
+                        </div>
+
+                        <!-- Persentase Peningkatan (Khusus Percentage) -->
+                        <div id="percentBoostGroup" class="col-span-2 hidden">
+                            <label for="percentBoostInput" class="block text-xs font-medium text-slate-600 mb-1">Persentase Kenaikan (%)</label>
+                            <input type="number" id="percentBoostInput" value="20" min="0" max="200" step="1" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-mono font-semibold text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Opsi Pembulatan & Pengaman -->
+                    <div class="pt-2 border-t border-slate-100 space-y-3">
+                        <div>
+                            <label for="roundingSelect" class="block text-xs font-medium text-slate-600 mb-1">Aturan Pembulatan Hasil</label>
+                            <select id="roundingSelect" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none cursor-pointer">
+                                <option value="round">Bilangan Bulat Terdekat (Contoh: 78.6 → 79)</option>
+                                <option value="ceil">Bulatkan ke Atas / Ceil (Contoh: 74.1 → 75)</option>
+                                <option value="decimal1">1 Angka Desimal (Contoh: 78.6)</option>
+                                <option value="decimal2">2 Angka Desimal (Contoh: 78.65)</option>
+                            </select>
+                        </div>
+
+                        <label class="flex items-center justify-between gap-2 cursor-pointer select-none pt-0.5">
+                            <span class="text-xs text-slate-600">Cegah nilai akhir turun di bawah nilai asli</span>
+                            <input type="checkbox" id="preventDecreaseCheck" checked class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                        </label>
+                    </div>
+                </section>
+
+                <!-- Panel 3: Input Cepat Siswa -->
+                <section class="glass-card rounded-2xl p-5 space-y-3.5">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="user-plus" class="w-4 h-4 text-indigo-600"></i>
+                            <h2 class="text-sm font-semibold text-slate-900">Tambah Data Siswa</h2>
+                        </div>
+                        <button id="openImportModalBtn" type="button" class="text-xs font-medium text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100/80 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1">
+                            <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+                            <span>Paste Excel</span>
+                        </button>
+                    </div>
+
+                    <form id="quickAddForm" class="space-y-2.5">
+                        <div class="grid grid-cols-12 gap-2">
+                            <div class="col-span-8">
+                                <label for="studentNameInput" class="sr-only">Nama Siswa</label>
+                                <input type="text" id="studentNameInput" placeholder="Nama siswa..." required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none">
+                            </div>
+                            <div class="col-span-4">
+                                <label for="studentScoreInput" class="sr-only">Nilai Mentah</label>
+                                <input type="number" id="studentScoreInput" placeholder="Nilai" min="0" max="100" step="0.01" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Tambah ke Daftar (Enter)</span>
+                        </button>
+                    </form>
+                </section>
+
+            </aside>
+
+            <!-- KOLOM KANAN: Statistik, Grafik & Tabel Hasil (8 Kolom di Desktop) -->
+            <div class="lg:col-span-8 space-y-5 print-full-width">
+
+                <!-- Kartu Metrik Perbandingan (4 Kartu) -->
+                <section class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                    <!-- Rata-rata Kelas -->
+                    <div class="glass-card rounded-2xl p-4">
+                        <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                            <span class="text-xs font-medium">Rata-Rata Kelas</span>
+                            <i data-lucide="bar-chart-2" class="w-4 h-4 text-slate-400 no-print"></i>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="statAfterAvg" class="text-2xl font-bold font-mono tabular-nums text-slate-900">0</span>
+                            <span id="statDiffAvg" class="text-xs font-mono font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md">+0</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1">Awal: <span id="statBeforeAvg" class="font-mono font-medium text-slate-700">0</span></p>
+                    </div>
+
+                    <!-- Ketuntasan (>= KKM) -->
+                    <div class="glass-card rounded-2xl p-4">
+                        <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                            <span class="text-xs font-medium">Ketuntasan KKM</span>
+                            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500 no-print"></i>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="statAfterPassPct" class="text-2xl font-bold font-mono tabular-nums text-slate-900">0%</span>
+                            <span id="statAfterPassCount" class="text-xs font-medium text-slate-600">(0/0)</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1">Awal: <span id="statBeforePassPct" class="font-mono font-medium text-slate-700">0%</span> (<span id="statBeforePassCount">0</span> siswa)</p>
+                    </div>
+
+                    <!-- Nilai Terendah -->
+                    <div class="glass-card rounded-2xl p-4">
+                        <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                            <span class="text-xs font-medium">Nilai Terendah</span>
+                            <i data-lucide="arrow-up-right" class="w-4 h-4 text-indigo-500 no-print"></i>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="statAfterMin" class="text-2xl font-bold font-mono tabular-nums text-slate-900">0</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1">Nilai Awal: <span id="statBeforeMin" class="font-mono font-medium text-slate-700">0</span></p>
+                    </div>
+
+                    <!-- Nilai Tertinggi -->
+                    <div class="glass-card rounded-2xl p-4">
+                        <div class="flex items-center justify-between text-slate-500 mb-1.5">
+                            <span class="text-xs font-medium">Nilai Tertinggi</span>
+                            <i data-lucide="award" class="w-4 h-4 text-amber-500 no-print"></i>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="statAfterMax" class="text-2xl font-bold font-mono tabular-nums text-slate-900">0</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1">Nilai Awal: <span id="statBeforeMax" class="font-mono font-medium text-slate-700">0</span></p>
+                    </div>
+                </section>
+
+                <!-- Grafik Visualisasi Distribusi Nilai -->
+                <section class="glass-card rounded-2xl p-5 no-print">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-900">Perbandingan Distribusi Nilai (Sebelum vs Sesudah Katrol)</h3>
+                            <p class="text-xs text-slate-500">Visualisasi pergeseran nilai setiap siswa terhadap garis standar KKM</p>
+                        </div>
+                        <div class="flex items-center gap-3 text-xs">
+                            <span class="inline-flex items-center gap-1.5 text-slate-600">
+                                <span class="w-2.5 h-2.5 rounded-xs bg-slate-300 inline-block"></span> Nilai Awal
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 text-slate-600">
+                                <span class="w-2.5 h-2.5 rounded-xs bg-indigo-600 inline-block"></span> Nilai Katrol
+                            </span>
+                        </div>
+                    </div>
+                    <div class="relative h-56 w-full">
+                        <canvas id="scoreChart"></canvas>
+                    </div>
+                </section>
+
+                <!-- Tabel Hasil Katrol & Toolbar Ekspor -->
+                <section class="glass-card rounded-2xl overflow-hidden">
+                    <!-- Toolbar Atas Tabel -->
+                    <div class="p-4 sm:p-5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+                        <div class="flex flex-wrap items-center gap-2 flex-1">
+                            <!-- Pencarian Nama -->
+                            <div class="relative flex-1 min-w-[180px] max-w-xs">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                                <input type="text" id="searchStudentInput" placeholder="Cari nama siswa..." class="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15 focus:outline-none">
+                            </div>
+
+                            <!-- Filter Status -->
+                            <select id="statusFilterSelect" class="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-600 focus:outline-none cursor-pointer">
+                                <option value="all">Semua Status</option>
+                                <option value="pass">Tuntas (≥ KKM)</option>
+                                <option value="fail">Belum Tuntas</option>
+                            </select>
+
+                            <!-- Urutkan -->
+                            <select id="sortSelect" class="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-indigo-600 focus:outline-none cursor-pointer">
+                                <option value="default">Urutan Input</option>
+                                <option value="name_asc">Nama (A - Z)</option>
+                                <option value="after_desc">Nilai Akhir (Tertinggi)</option>
+                                <option value="after_asc">Nilai Akhir (Terendah)</option>
+                                <option value="diff_desc">Kenaikan Terbesar</option>
+                            </select>
+                        </div>
+
+                        <!-- Tombol Aksi Ekspor -->
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button id="copyTableBtn" type="button" class="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/80 rounded-xl transition-colors flex items-center gap-1.5" title="Salin tabel untuk ditempel langsung ke Excel / Word">
+                                <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-600"></i>
+                                <span>Salin Tabel</span>
+                            </button>
+                            <button id="exportCsvBtn" type="button" class="px-3 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 rounded-xl transition-colors flex items-center gap-1.5" title="Unduh file CSV untuk Microsoft Excel">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                <span>Unduh CSV</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Petunjuk Inline Edit -->
+                    <div class="px-5 py-2 bg-slate-50/90 border-b border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500 no-print">
+                        <span>Tips: Klik langsung pada <strong>Nama Siswa</strong> atau <strong>Nilai Awal</strong> di tabel untuk mengedit secara instan.</span>
+                        <span id="tableCountBadge" class="font-medium text-slate-700">Menampilkan 0 siswa</span>
+                    </div>
+
+                    <!-- Tabel Responsif -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 bg-slate-50/60 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                    <th class="py-3 px-4 w-12 text-center">No</th>
+                                    <th class="py-3 px-4">Nama Siswa</th>
+                                    <th class="py-3 px-4 text-right w-32">Nilai Awal</th>
+                                    <th class="py-3 px-4 text-right w-36">Nilai Katrol</th>
+                                    <th class="py-3 px-4 text-right w-28">Selisih</th>
+                                    <th class="py-3 px-4 text-center w-36">Status</th>
+                                    <th class="py-3 px-4 text-center w-14 no-print">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="studentTableBody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Baris data di-render oleh JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div id="emptyStateBox" class="hidden py-12 px-4 text-center">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="users" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-sm font-semibold text-slate-800">Belum ada data nilai siswa</h3>
+                        <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Tambahkan siswa secara manual melalui panel di samping, tempel data dari Excel, atau muat contoh data bawaan.</p>
+                        <button type="button" id="emptyLoadSampleBtn" class="mt-4 px-4 py-2 text-xs font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
+                            Muat Contoh Data (12 Siswa)
+                        </button>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200/80 bg-white py-4 mt-8 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <p>GradeScale Pro — Perhitungan berjalan 100% lokal di browser Anda (Data tersimpan otomatis).</p>
+            <p class="font-mono text-[11px] text-slate-400">Formula Terkalibrasi • Akurat & Transparan</p>
+        </div>
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        /**
+         * GradeScale Pro - Core Application Logic
+         * Mengelola state siswa, parameter rumus katrol, perhitungan real-time,
+         * penyimpanan localStorage, grafik Chart.js, dan ekspor data.
+         */
+
+        const STORAGE_KEY = 'gradescale_pro_v1_data';
+
+        // Data sampel realistis untuk demonstrasi awal
+        const SAMPLE_STUDENTS = [
+            { id: 's1', name: 'Ahmad Fauzi', raw: 54 },
+            { id: 's2', name: 'Alya Putri Ramadhani', raw: 86 },
+            { id: 's3', name: 'Bagas Pratama', raw: 48 },
+            { id: 's4', name: 'Citra Dewi Lestari', raw: 74 },
+            { id: 's5', name: 'Dimas Arya Nugroho', raw: 62 },
+            { id: 's6', name: 'Eka Safitri', raw: 79 },
+            { id: 's7', name: 'Fajar Sidik', raw: 58 },
+            { id: 's8', name: 'Gita Nirmala', raw: 91 },
+            { id: 's9', name: 'Hendra Wijaya', raw: 65 },
+            { id: 's10', name: 'Intan Permatasari', raw: 71 },
+            { id: 's11', name: 'Kevin Saputra', raw: 52 },
+            { id: 's12', name: 'Nabila Khairunnisa', raw: 82 }
+        ];
+
+        // Deskripsi dan rumus untuk tiap metode katrol
+        const FORMULA_INFO = {
+            linear: {
+                label: 'Linear Scaling (Proporsional Rentang)',
+                desc: 'Menarik nilai terendah di kelas ke Target Min dan nilai tertinggi ke Target Max secara proporsional.',
+                code: 'TargetMin + ((Nilai - MinAsli) / (MaxAsli - MinAsli)) × (TargetMax - TargetMin)'
+            },
+            offset: {
+                label: 'Tambah Poin Tetap + Batas Atas (Offset)',
+                desc: 'Menambahkan sejumlah poin tetap ke seluruh siswa dengan batas atas agar tidak melebihi Target Max.',
+                code: 'Math.min(TargetMax, Nilai + TambahanPoin)'
+            },
+            percentage: {
+                label: 'Persentase Peningkatan + Cap (%)',
+                desc: 'Menaikkan nilai sebesar persentase tertentu dari skor mentah, dibatasi maksimal sebesar Target Max.',
+                code: 'Math.min(TargetMax, Nilai × (1 + Persen / 100))'
+            },
+            sqrt: {
+                label: 'Kurva Akar Kuadrat (Square Root Curve)',
+                desc: 'Mengangkat nilai rendah lebih signifikan dibanding nilai tinggi secara halus hingga skala Target Max.',
+                code: 'Math.sqrt(Nilai / 100) × TargetMax'
+            }
+        };
+
+        // State Utama Aplikasi
+        let appState = {
+            config: {
+                subject: 'Matematika Wajib',
+                className: 'XI IPA 2',
+                method: 'linear',
+                kkm: 75,
+                targetMin: 75,
+                targetMax: 96,
+                offsetPoints: 15,
+                percentBoost: 20,
+                rounding: 'round',
+                preventDecrease: true
+            },
+            students: [],
+            ui: {
+                search: '',
+                statusFilter: 'all',
+                sortBy: 'default'
+            }
+        };
+
+        let scoreChartInstance = null;
+        let confirmCallback = null;
+
+        // ==========================================
+        // 1. INISIALISASI & PERSISTENCE
+        // ==========================================
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && typeof parsed === 'object') {
+                        appState.config = { ...appState.config, ...(parsed.config || {}) };
+                        appState.students = Array.isArray(parsed.students) ? parsed.students : [];
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.error('Gagal memuat data dari localStorage:', err);
+            }
+            // Jika belum ada data tersimpan, muat contoh data bawaan
+            appState.students = JSON.parse(JSON.stringify(SAMPLE_STUDENTS));
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    config: appState.config,
+                    students: appState.students
+                }));
+            } catch (err) {
+                console.error('Gagal menyimpan data ke localStorage:', err);
+            }
+        }
+
+        // ==========================================
+        // 2. MESIN PERHITUNGAN KATROL NILAI
+        // ==========================================
+
+        function applyRounding(value, mode) {
+            switch (mode) {
+                case 'ceil':
+                    return Math.ceil(value - 1e-9);
+                case 'decimal1':
+                    return Math.round(value * 10) / 10;
+                case 'decimal2':
+                    return Math.round(value * 100) / 100;
+                case 'round':
+                default:
+                    return Math.round(value);
+            }
+        }
+
+        function formatNumber(num, roundingMode) {
+            if (num === null || num === undefined || isNaN(num)) return '0';
+            if (roundingMode === 'decimal1') return num.toFixed(1);
+            if (roundingMode === 'decimal2') return num.toFixed(2);
+            return String(Math.round(num));
+        }
+
+        /**
+         * Menghitung seluruh nilai akhir siswa berdasarkan metode & parameter aktif
+         */
+        function computeCurvedResults() {
+            const students = appState.students;
+            const cfg = appState.config;
+
+            if (students.length === 0) {
+                return {
+                    rows: [],
+                    stats: {
+                        beforeAvg: 0, afterAvg: 0, diffAvg: 0,
+                        beforeMin: 0, afterMin: 0,
+                        beforeMax: 0, afterMax: 0,
+                        beforePassCount: 0, afterPassCount: 0,
+                        beforePassPct: 0, afterPassPct: 0,
+                        total: 0
+                    }
+                };
+            }
+
+            const rawScores = students.map(s => Number(s.raw) || 0);
+            const minRaw = Math.min(...rawScores);
+            const maxRaw = Math.max(...rawScores);
+
+            const targetMin = Math.max(0, Math.min(100, Number(cfg.targetMin) || 0));
+            const targetMax = Math.max(1, Math.min(100, Number(cfg.targetMax) || 100));
+            const offsetPts = Number(cfg.offsetPoints) || 0;
+            const pctBoost = Number(cfg.percentBoost) || 0;
+            const kkm = Number(cfg.kkm) || 75;
+
+            const rows = students.map((student, index) => {
+                const raw = Math.max(0, Math.min(100, Number(student.raw) || 0));
+                let calculated = raw;
+
+                switch (cfg.method) {
+                    case 'linear':
+                        if (maxRaw === minRaw) {
+                            // Jika semua siswa memiliki nilai identik
+                            calculated = Math.max(raw, targetMin);
+                        } else {
+                            calculated = targetMin + ((raw - minRaw) / (maxRaw - minRaw)) * (targetMax - targetMin);
+                        }
+                        break;
+
+                    case 'offset':
+                        calculated = Math.min(targetMax, raw + offsetPts);
+                        break;
+
+                    case 'percentage':
+                        calculated = Math.min(targetMax, raw * (1 + pctBoost / 100));
+                        break;
+
+                    case 'sqrt':
+                        // Kurva akar kuadrat dinormalisasi ke TargetMax
+                        calculated = Math.sqrt(raw / 100) * targetMax;
+                        break;
+                }
+
+                // Pastikan tidak melebihi batas atas atau 100
+                calculated = Math.min(100, Math.max(0, calculated));
+
+                // Opsi pengaman agar nilai akhir tidak lebih rendah dari nilai asli
+                if (cfg.preventDecrease && calculated < raw) {
+                    calculated = raw;
+                }
+
+                const finalScore = applyRounding(calculated, cfg.rounding);
+                const diff = Number((finalScore - raw).toFixed(2));
+                const isPass = finalScore >= kkm;
+                const wasPass = raw >= kkm;
+
+                return {
+                    ...student,
+                    originalIndex: index + 1,
+                    raw,
+                    finalScore,
+                    diff,
+                    isPass,
+                    wasPass
+                };
+            });
+
+            // Hitung ringkasan statistik
+            const total = rows.length;
+            const sumRaw = rows.reduce((acc, r) => acc + r.raw, 0);
+            const sumFinal = rows.reduce((acc, r) => acc + r.finalScore, 0);
+
+            const beforeAvg = sumRaw / total;
+            const afterAvg = sumFinal / total;
+            const diffAvg = afterAvg - beforeAvg;
+
+            const beforeMin = Math.min(...rows.map(r => r.raw));
+            const afterMin = Math.min(...rows.map(r => r.finalScore));
+            const beforeMax = Math.max(...rows.map(r => r.raw));
+            const afterMax = Math.max(...rows.map(r => r.finalScore));
+
+            const beforePassCount = rows.filter(r => r.wasPass).length;
+            const afterPassCount = rows.filter(r => r.isPass).length;
+
+            const beforePassPct = Math.round((beforePassCount / total) * 100);
+            const afterPassPct = Math.round((afterPassCount / total) * 100);
+
+            return {
+                rows,
+                stats: {
+                    beforeAvg,
+                    afterAvg,
+                    diffAvg,
+                    beforeMin,
+                    afterMin,
+                    beforeMax,
+                    afterMax,
+                    beforePassCount,
+                    afterPassCount,
+                    beforePassPct,
+                    afterPassPct,
+                    total
+                }
+            };
+        }
+
+        // ==========================================
+        // 3. RENDERING UI, STATISTIK, TABEL & GRAFIK
+        // ==========================================
+
+        function syncConfigInputsFromState() {
+            const cfg = appState.config;
+            document.getElementById('subjectInput').value = cfg.subject;
+            document.getElementById('classInput').value = cfg.className;
+            document.getElementById('methodSelect').value = cfg.method;
+            document.getElementById('kkmInput').value = cfg.kkm;
+            document.getElementById('targetMinInput').value = cfg.targetMin;
+            document.getElementById('targetMaxInput').value = cfg.targetMax;
+            document.getElementById('offsetPointsInput').value = cfg.offsetPoints;
+            document.getElementById('percentBoostInput').value = cfg.percentBoost;
+            document.getElementById('roundingSelect').value = cfg.rounding;
+            document.getElementById('preventDecreaseCheck').checked = cfg.preventDecrease;
+
+            updateMethodVisibility();
+        }
+
+        function updateMethodVisibility() {
+            const method = appState.config.method;
+            const info = FORMULA_INFO[method];
+
+            document.getElementById('formulaDescText').textContent = info.desc;
+            document.getElementById('formulaCodeText').textContent = info.code;
+
+            // Tampilkan/sembunyikan input parameter yang relevan
+            const targetMinGroup = document.getElementById('targetMinGroup');
+            const offsetPointsGroup = document.getElementById('offsetPointsGroup');
+            const percentBoostGroup = document.getElementById('percentBoostGroup');
+
+            targetMinGroup.classList.toggle('hidden', method !== 'linear');
+            offsetPointsGroup.classList.toggle('hidden', method !== 'offset');
+            percentBoostGroup.classList.toggle('hidden', method !== 'percentage');
+        }
+
+        function renderAll() {
+            const { rows, stats } = computeCurvedResults();
+            const cfg = appState.config;
+
+            // 1. Update Kartu Statistik
+            document.getElementById('statAfterAvg').textContent = stats.afterAvg.toFixed(1);
+            document.getElementById('statBeforeAvg').textContent = stats.beforeAvg.toFixed(1);
+
+            const diffAvgEl = document.getElementById('statDiffAvg');
+            const signAvg = stats.diffAvg >= 0 ? '+' : '';
+            diffAvgEl.textContent = `${signAvg}${stats.diffAvg.toFixed(1)}`;
+            diffAvgEl.className = stats.diffAvg >= 0
+                ? 'text-xs font-mono font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md'
+                : 'text-xs font-mono font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded-md';
+
+            document.getElementById('statAfterPassPct').textContent = `${stats.afterPassPct}%`;
+            document.getElementById('statAfterPassCount').textContent = `(${stats.afterPassCount}/${stats.total})`;
+            document.getElementById('statBeforePassPct').textContent = `${stats.beforePassPct}%`;
+            document.getElementById('statBeforePassCount').textContent = stats.beforePassCount;
+
+            document.getElementById('statAfterMin').textContent = formatNumber(stats.afterMin, cfg.rounding);
+            document.getElementById('statBeforeMin').textContent = formatNumber(stats.beforeMin, 'decimal1').replace(/\.0$/, '');
+
+            document.getElementById('statAfterMax').textContent = formatNumber(stats.afterMax, cfg.rounding);
+            document.getElementById('statBeforeMax').textContent = formatNumber(stats.beforeMax, 'decimal1').replace(/\.0$/, '');
+
+            // 2. Update Header Print
+            document.getElementById('printMetaSubject').textContent = `Mata Pelajaran: ${cfg.subject || '-'}  |  Kelas: ${cfg.className || '-'}  |  KKM: ${cfg.kkm}`;
+            document.getElementById('printMetaMethod').textContent = `Metode: ${FORMULA_INFO[cfg.method].label}`;
+            document.getElementById('printMetaDate').textContent = `Dicetak: ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+
+            // 3. Filter & Urutkan Baris Tabel
+            let filteredRows = [...rows];
+            const searchQuery = appState.ui.search.trim().toLowerCase();
+
+            if (searchQuery) {
+                filteredRows = filteredRows.filter(r => r.name.toLowerCase().includes(searchQuery));
+            }
+            if (appState.ui.statusFilter === 'pass') {
+                filteredRows = filteredRows.filter(r => r.isPass);
+            } else if (appState.ui.statusFilter === 'fail') {
+                filteredRows = filteredRows.filter(r => !r.isPass);
+            }
+
+            switch (appState.ui.sortBy) {
+                case 'name_asc':
+                    filteredRows.sort((a, b) => a.name.localeCompare(b.name, 'id'));
+                    break;
+                case 'after_desc':
+                    filteredRows.sort((a, b) => b.finalScore - a.finalScore);
+                    break;
+                case 'after_asc':
+                    filteredRows.sort((a, b) => a.finalScore - b.finalScore);
+                    break;
+                case 'diff_desc':
+                    filteredRows.sort((a, b) => b.diff - a.diff);
+                    break;
+                case 'default':
+                default:
+                    // Tetap sesuai urutan input
+                    break;
+            }
+
+            // 4. Render Tabel
+            const tbody = document.getElementById('studentTableBody');
+            const emptyBox = document.getElementById('emptyStateBox');
+            document.getElementById('tableCountBadge').textContent = `Menampilkan ${filteredRows.length} dari ${rows.length} siswa`;
+
+            if (rows.length === 0) {
+                tbody.innerHTML = '';
+                emptyBox.classList.remove('hidden');
+            } else {
+                emptyBox.classList.add('hidden');
+                if (filteredRows.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="7" class="py-8 text-center text-xs text-slate-500">
+                                Tidak ada siswa yang cocok dengan filter pencarian saat ini.
+                            </td>
+                        </tr>
+                    `;
+                } else {
+                    tbody.innerHTML = filteredRows.map((row, idx) => {
+                        const formattedFinal = formatNumber(row.finalScore, cfg.rounding);
+                        const formattedDiff = row.diff > 0
+                            ? `+${formatNumber(row.diff, cfg.rounding)}`
+                            : formatNumber(row.diff, cfg.rounding);
+
+                        const diffColorClass = row.diff > 0
+                            ? 'text-emerald-600 bg-emerald-50/80'
+                            : (row.diff < 0 ? 'text-rose-600 bg-rose-50/80' : 'text-slate-500 bg-slate-100');
+
+                        const statusBadge = row.isPass
+                            ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Tuntas
+                               </span>`
+                            : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200/70">
+                                   <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Belum Tuntas
+                               </span>`;
+
+                        return `
+                            <tr class="hover:bg-slate-50/90 transition-colors group">
+                                <td class="py-2.5 px-4 text-center text-xs font-mono text-slate-400">${idx + 1}</td>
+                                <td class="py-2.5 px-4">
+                                    <input type="text"
+                                           value="${escapeHtml(row.name)}"
+                                           data-id="${row.id}"
+                                           aria-label="Edit nama ${escapeHtml(row.name)}"
+                                           class="inline-name-input w-full bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-200 focus:border-indigo-500 rounded-lg px-2 py-1 text-sm font-medium text-slate-800 focus:outline-none transition-all">
+                                </td>
+                                <td class="py-2.5 px-4 text-right">
+                                    <input type="number"
+                                           value="${row.raw}"
+                                           min="0" max="100" step="0.01"
+                                           data-id="${row.id}"
+                                           aria-label="Edit nilai awal ${escapeHtml(row.name)}"
+                                           class="inline-raw-input w-20 text-right font-mono tabular-nums bg-slate-100/70 hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-indigo-500 rounded-lg px-2.5 py-1 text-sm text-slate-700 focus:outline-none transition-all">
+                                </td>
+                                <td class="py-2.5 px-4 text-right">
+                                    <span class="font-mono tabular-nums text-base font-bold text-indigo-700">${formattedFinal}</span>
+                                </td>
+                                <td class="py-2.5 px-4 text-right">
+                                    <span class="inline-block font-mono tabular-nums text-xs font-semibold px-2 py-0.5 rounded-md ${diffColorClass}">
+                                        ${formattedDiff}
+                                    </span>
+                                </td>
+                                <td class="py-2.5 px-4 text-center">
+                                    ${statusBadge}
+                                </td>
+                                <td class="py-2.5 px-4 text-center no-print">
+                                    <button type="button"
+                                            data-delete-id="${row.id}"
+                                            title="Hapus siswa"
+                                            class="delete-student-btn p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                                        <i data-lucide="x" class="w-4 h-4"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            }
+
+            // Re-render ikon Lucide pada elemen dinamis
+            lucide.createIcons();
+
+            // 5. Update Grafik Chart.js
+            updateChart(rows, cfg.kkm);
+        }
+
+        function updateChart(rows, kkm) {
+            const ctx = document.getElementById('scoreChart');
+            if (!ctx) return;
+
+            const labels = rows.map(r => r.name.length > 14 ? r.name.slice(0, 14) + '…' : r.name);
+            const rawData = rows.map(r => r.raw);
+            const finalData = rows.map(r => r.finalScore);
+            const kkmLineData = rows.map(() => Number(kkm) || 75);
+
+            if (scoreChartInstance) {
+                scoreChartInstance.data.labels = labels;
+                scoreChartInstance.data.datasets[0].data = rawData;
+                scoreChartInstance.data.datasets[1].data = finalData;
+                scoreChartInstance.data.datasets[2].data = kkmLineData;
+                scoreChartInstance.update('none');
+                return;
+            }
+
+            scoreChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Nilai Awal',
+                            data: rawData,
+                            backgroundColor: '#cbd5e1',
+                            borderRadius: 4,
+                            barPercentage: 0.75,
+                            categoryPercentage: 0.72,
+                            order: 2
+                        },
+                        {
+                            label: 'Nilai Katrol',
+                            data: finalData,
+                            backgroundColor: '#4f46e5',
+                            borderRadius: 4,
+                            barPercentage: 0.75,
+                            categoryPercentage: 0.72,
+                            order: 3
+                        },
+                        {
+                            type: 'line',
+                            label: 'Standar KKM',
+                            data: kkmLineData,
+                            borderColor: '#10b981',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            fill: false,
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            titleFont: { family: 'Inter', size: 12 },
+                            bodyFont: { family: 'JetBrains Mono', size: 12 },
+                            padding: 10,
+                            cornerRadius: 10
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            grid: {
+                                color: '#f1f5f9'
+                            },
+                            ticks: {
+                                font: { family: 'JetBrains Mono', size: 11 },
+                                color: '#64748b'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                font: { family: 'Inter', size: 11 },
+                                color: '#64748b',
+                                maxRotation: 35,
+                                minRotation: 0
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // 4. HELPER UI (TOAST, MODAL, ESCAPE HTML)
+        // ==========================================
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-slate-900 text-white border-slate-800',
+                error: 'bg-rose-600 text-white border-rose-700',
+                info: 'bg-slate-900 text-white border-slate-800'
+            };
+
+            const iconName = type === 'success' ? 'check-circle' : (type === 'error' ? 'alert-circle' : 'info');
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${iconName}" class="w-4 h-4 shrink-0 text-emerald-400"></i>
+                <span>${escapeHtml(message)}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            confirmCallback = onConfirm;
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        // ==========================================
+        // 5. PARSER IMPORT MASSAL (EXCEL / CSV)
+        // ==========================================
+
+        function parseBulkText(text) {
+            const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            const parsed = [];
+
+            lines.forEach((line, idx) => {
+                // Pisahkan berdasarkan tab, titik koma, atau koma (jika bukan koma desimal)
+                let parts = line.split('\t');
+                if (parts.length < 2) {
+                    parts = line.split(';');
+                }
+                if (parts.length < 2 && line.includes(',')) {
+                    // Cek apakah koma pemisah kolom (misal "Budi, 75") vs desimal ("75,5")
+                    const commaParts = line.split(',');
+                    if (commaParts.length === 2 && isNaN(Number(commaParts[0].trim()))) {
+                        parts = commaParts;
+                    }
+                }
+
+                if (parts.length >= 2) {
+                    const name = parts[0].trim() || `Siswa ${idx + 1}`;
+                    const rawStr = parts[1].trim().replace(',', '.');
+                    const score = parseFloat(rawStr);
+                    if (!isNaN(score)) {
+                        parsed.push({
+                            id: 'imp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                            name,
+                            raw: Math.min(100, Math.max(0, score))
+                        });
+                    }
+                } else {
+                    // Coba baca sebagai angka tunggal per baris
+                    const singleScore = parseFloat(line.replace(',', '.'));
+                    if (!isNaN(singleScore)) {
+                        parsed.push({
+                            id: 'imp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                            name: `Siswa ${appState.students.length + parsed.length + 1}`,
+                            raw: Math.min(100, Math.max(0, singleScore))
+                        });
+                    }
+                }
+            });
+
+            return parsed;
+        }
+
+        // ==========================================
+        // 6. EKSPOR CSV & SALIN CLIPBOARD
+        // ==========================================
+
+        function exportToCSV() {
+            const { rows } = computeCurvedResults();
+            if (rows.length === 0) {
+                showToast('Tidak ada data siswa untuk diekspor.', 'error');
+                return;
+            }
+
+            const cfg = appState.config;
+            const headers = ['No', 'Nama Siswa', 'Nilai Awal', 'Nilai Akhir (Katrol)', 'Selisih', 'Status (KKM ' + cfg.kkm + ')'];
+            const csvRows = [
+                [`Mata Pelajaran: ${cfg.subject || '-'}`, `Kelas: ${cfg.className || '-'}`, `Metode: ${FORMULA_INFO[cfg.method].label}`].join(','),
+                '',
+                headers.join(',')
+            ];
+
+            rows.forEach((r, idx) => {
+                const finalVal = formatNumber(r.finalScore, cfg.rounding);
+                const diffVal = formatNumber(r.diff, cfg.rounding);
+                const statusText = r.isPass ? 'Tuntas' : 'Belum Tuntas';
+                csvRows.push([
+                    idx + 1,
+                    `"${r.name.replace(/"/g, '""')}"`,
+                    r.raw,
+                    finalVal,
+                    diffVal,
+                    statusText
+                ].join(','));
+            });
+
+            const csvContent = '\uFEFF' + csvRows.join('\n'); // BOM UTF-8 agar karakter terbaca rapi di Excel
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const safeSubject = (cfg.subject || 'Nilai_Siswa').replace(/[^a-z0-9]/gi, '_');
+            link.href = url;
+            link.download = `Hasil_Katrol_${safeSubject}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('File CSV berhasil diunduh.', 'success');
+        }
+
+        function copyTableToClipboard() {
+            const { rows } = computeCurvedResults();
+            if (rows.length === 0) {
+                showToast('Tidak ada data untuk disalin.', 'error');
+                return;
+            }
+
+            const cfg = appState.config;
+            const lines = [
+                ['No', 'Nama Siswa', 'Nilai Awal', 'Nilai Katrol', 'Selisih', 'Status'].join('\t')
+            ];
+
+            rows.forEach((r, idx) => {
+                lines.push([
+                    idx + 1,
+                    r.name,
+                    r.raw,
+                    formatNumber(r.finalScore, cfg.rounding),
+                    (r.diff > 0 ? '+' : '') + formatNumber(r.diff, cfg.rounding),
+                    r.isPass ? 'Tuntas' : 'Belum Tuntas'
+                ].join('\t'));
+            });
+
+            const textToCopy = lines.join('\n');
+
+            // Gunakan textarea fallback dengan document.execCommand('copy') agar kompatibel di iframe/browser
+            const textArea = document.createElement('textarea');
+            textArea.value = textToCopy;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.select();
+
+            try {
+                document.execCommand('copy');
+                showToast('Tabel disalin! Siap ditempel (Ctrl+V) ke Excel atau Word.', 'success');
+            } catch (err) {
+                showToast('Gagal menyalin tabel ke clipboard.', 'error');
+            }
+
+            document.body.removeChild(textArea);
+        }
+
+        // ==========================================
+        // 7. EVENT LISTENERS
+        // ==========================================
+
+        function bindEvents() {
+            // Parameter & Konfigurasi
+            document.getElementById('subjectInput').addEventListener('input', (e) => {
+                appState.config.subject = e.target.value;
+                saveState();
+                renderAll();
+            });
+
+            document.getElementById('classInput').addEventListener('input', (e) => {
+                appState.config.className = e.target.value;
+                saveState();
+                renderAll();
+            });
+
+            document.getElementById('methodSelect').addEventListener('change', (e) => {
+                appState.config.method = e.target.value;
+                updateMethodVisibility();
+                saveState();
+                renderAll();
+            });
+
+            document.getElementById('kkmInput').addEventListener('input', (e) => {
+                appState.config.kkm = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                saveState();
+                renderAll();
+            });
+
+            document.getElementById('targetMinInput').addEventListener('input', (e) => {
+                appState.config.targetMin = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                saveState();
+                renderAll();
+            });
+
+            document.getElementById('targetMaxInput').addEventListener('input', (e) => {
+                appState.config.targetMax = Math.min(100, Math.max(1, Number(e.target.value) || 100));
+                saveState();
+                renderAll();
+            });
+
+            document.getElementById('offsetPointsInput').addEventListener('input', (e) => {
+                appState.config.offsetPoints = Number(e.target.value) || 0;
+                saveState();
+                renderAll();
+            });
+
+            document.getElementById('percentBoostInput').addEventListener('input', (e) => {
+                appState.config.percentBoost = Number(e.target.value) || 0;
+                saveState();
+                renderAll();
+            });
+
+            document.getElementById('roundingSelect').addEventListener('change', (e) => {
+                appState.config.rounding = e.target.value;
+                saveState();
+                renderAll();
+            });
+
+            document.getElementById('preventDecreaseCheck').addEventListener('change', (e) => {
+                appState.config.preventDecrease = e.target.checked;
+                saveState();
+                renderAll();
+            });
+
+            document.getElementById('syncKkmBtn').addEventListener('click', () => {
+                appState.config.targetMin = appState.config.kkm;
+                document.getElementById('targetMinInput').value = appState.config.kkm;
+                saveState();
+                renderAll();
+                showToast(`Target Min disamakan dengan KKM (${appState.config.kkm}).`, 'info');
+            });
+
+            // Tambah Siswa Manual
+            document.getElementById('quickAddForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const nameInput = document.getElementById('studentNameInput');
+                const scoreInput = document.getElementById('studentScoreInput');
+
+                const name = nameInput.value.trim();
+                const raw = parseFloat(scoreInput.value);
+
+                if (!name || isNaN(raw)) return;
+
+                appState.students.push({
+                    id: 'stu_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    name: name,
+                    raw: Math.min(100, Math.max(0, raw))
+                });
+
+                nameInput.value = '';
+                scoreInput.value = '';
+                nameInput.focus();
+
+                saveState();
+                renderAll();
+                showToast(`Siswa "${name}" ditambahkan.`, 'success');
+            });
+
+            // Delegasi Event Inline Edit & Hapus di Tabel
+            const tbody = document.getElementById('studentTableBody');
+
+            tbody.addEventListener('change', (e) => {
+                const target = e.target;
+                const id = target.getAttribute('data-id');
+                if (!id) return;
+
+                const student = appState.students.find(s => s.id === id);
+                if (!student) return;
+
+                if (target.classList.contains('inline-name-input')) {
+                    const newName = target.value.trim();
+                    if (newName) {
+                        student.name = newName;
+                        saveState();
+                        renderAll();
+                    } else {
+                        target.value = student.name;
+                    }
+                } else if (target.classList.contains('inline-raw-input')) {
+                    const newVal = parseFloat(target.value);
+                    if (!isNaN(newVal)) {
+                        student.raw = Math.min(100, Math.max(0, newVal));
+                        saveState();
+                        renderAll();
+                    } else {
+                        target.value = student.raw;
+                    }
+                }
+            });
+
+            tbody.addEventListener('click', (e) => {
+                const delBtn = e.target.closest('.delete-student-btn');
+                if (!delBtn) return;
+
+                const id = delBtn.getAttribute('data-delete-id');
+                appState.students = appState.students.filter(s => s.id !== id);
+                saveState();
+                renderAll();
+                showToast('Baris siswa dihapus.', 'info');
+            });
+
+            // Pencarian, Filter & Sortir Tabel
+            document.getElementById('searchStudentInput').addEventListener('input', (e) => {
+                appState.ui.search = e.target.value;
+                renderAll();
+            });
+
+            document.getElementById('statusFilterSelect').addEventListener('change', (e) => {
+                appState.ui.statusFilter = e.target.value;
+                renderAll();
+            });
+
+            document.getElementById('sortSelect').addEventListener('change', (e) => {
+                appState.ui.sortBy = e.target.value;
+                renderAll();
+            });
+
+            // Tombol Header & Empty State
+            const handleLoadSample = () => {
+                openConfirmModal(
+                    'Muat Contoh Data Siswa?',
+                    'Daftar siswa saat ini akan diganti dengan 12 data simulasi bawaan.',
+                    () => {
+                        appState.students = JSON.parse(JSON.stringify(SAMPLE_STUDENTS));
+                        saveState();
+                        renderAll();
+                        showToast('Contoh data 12 siswa berhasil dimuat.', 'success');
+                    }
+                );
+            };
+
+            document.getElementById('loadSampleBtn').addEventListener('click', handleLoadSample);
+            document.getElementById('emptyLoadSampleBtn').addEventListener('click', () => {
+                appState.students = JSON.parse(JSON.stringify(SAMPLE_STUDENTS));
+                saveState();
+                renderAll();
+                showToast('Contoh data 12 siswa berhasil dimuat.', 'success');
+            });
+
+            document.getElementById('clearAllBtn').addEventListener('click', () => {
+                if (appState.students.length === 0) {
+                    showToast('Daftar siswa sudah kosong.', 'info');
+                    return;
+                }
+                openConfirmModal(
+                    'Kosongkan Seluruh Data?',
+                    'Semua nama dan nilai siswa di tabel akan dihapus permanen.',
+                    () => {
+                        appState.students = [];
+                        saveState();
+                        renderAll();
+                        showToast('Seluruh data siswa telah dikosongkan.', 'info');
+                    }
+                );
+            });
+
+            document.getElementById('printReportBtn').addEventListener('click', () => {
+                window.print();
+            });
+
+            // Ekspor & Salin
+            document.getElementById('exportCsvBtn').addEventListener('click', exportToCSV);
+            document.getElementById('copyTableBtn').addEventListener('click', copyTableToClipboard);
+
+            // Modal Konfirmasi
+            document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirmModal);
+            document.getElementById('confirmOkBtn').addEventListener('click', () => {
+                if (typeof confirmCallback === 'function') {
+                    confirmCallback();
+                }
+                closeConfirmModal();
+            });
+
+            // Modal Import Massal
+            const importModal = document.getElementById('importModal');
+            const bulkInput = document.getElementById('bulkPasteInput');
+            const previewCountEl = document.getElementById('parsedPreviewCount');
+
+            document.getElementById('openImportModalBtn').addEventListener('click', () => {
+                bulkInput.value = '';
+                previewCountEl.textContent = '0 baris terdeteksi';
+                importModal.classList.remove('hidden');
+                importModal.classList.add('flex');
+                bulkInput.focus();
+            });
+
+            const closeImport = () => {
+                importModal.classList.add('hidden');
+                importModal.classList.remove('flex');
+            };
+
+            document.getElementById('closeImportModalBtn').addEventListener('click', closeImport);
+            document.getElementById('cancelImportBtn').addEventListener('click', closeImport);
+
+            bulkInput.addEventListener('input', () => {
+                const items = parseBulkText(bulkInput.value);
+                previewCountEl.textContent = `${items.length} baris valid terdeteksi`;
+            });
+
+            document.getElementById('confirmImportBtn').addEventListener('click', () => {
+                const items = parseBulkText(bulkInput.value);
+                if (items.length === 0) {
+                    showToast('Tidak ada data nilai valid yang terdeteksi.', 'error');
+                    return;
+                }
+
+                const replaceAll = document.getElementById('replaceExistingCheck').checked;
+                if (replaceAll) {
+                    appState.students = items;
+                } else {
+                    appState.students = [...appState.students, ...items];
+                }
+
+                saveState();
+                renderAll();
+                closeImport();
+                showToast(`${items.length} data siswa berhasil diimpor.`, 'success');
+            });
+        }
+
+        // Bootstrap Aplikasi saat DOM siap
+        document.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            syncConfigInputsFromState();
+            bindEvents();
+            renderAll();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
